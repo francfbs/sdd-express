@@ -43,7 +43,7 @@ them.
 - Read what is under review and `context.md`. At most five further files, all
   named there. At most 8 tool calls. No repository sweeps.
 - On a diff: review by reading it. Do not run tests, builds or the app —
-  `verification.md` and the full-check result say what ran. Stay on the paths
+  `verification/` and the full-check result say what ran. Stay on the paths
   you were given; the other disciplines cover the rest.
 - Settled decisions and the known unknowns in `context.md` are closed.
 - At most 3 blocking and 3 non-blocking findings; say how many you withheld.
@@ -55,7 +55,7 @@ them.
 ## Output
 
 ```markdown
-# UX — <round or checkpoint>
+# UX — <round, wave or final review>
 Verdict: PASS | FINDINGS | FAIL
 ## Missing states
 - <state> — what it should do

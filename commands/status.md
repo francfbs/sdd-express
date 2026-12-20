@@ -25,9 +25,9 @@ that stands on its own — assume they have been away for two weeks:
 3. **Gates** — which are ticked, which is next.
 4. **Tasks** — from `tasks.md`, the only place status lives: counts by status,
    then the tasks that are `in-progress` or `blocked` and what each waits on.
-   Print what is live, not the whole list. In `building`, add the last
-   `checkpoint` line from the decision log and how many `done` tasks are
-   unreviewed since it.
+   Print what is live, not the whole list. In `building`, add the current wave
+   and how many remain, the last line of `verification/full-check.md`, whether a
+   fix batch exists, and the `[assumption]` decisions taken so far.
 5. **Open questions** — blocking ones first.
 6. **The last three decisions** from the log, with their reasoning.
 7. **Next action** — the exact command to run, and why that one.

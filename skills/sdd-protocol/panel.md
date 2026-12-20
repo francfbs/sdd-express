@@ -12,8 +12,8 @@ cost — convene the fewest that cover the risk.
 |---|---|
 | `/sddx:spec` | by size: `express` 2, `standard` 3, `deep` up to 6 — filled in the order below |
 | `/sddx:plan` | `express` none; `standard` QA; `deep` QA + code designer, + architect if infrastructure, migration or a service boundary is involved |
-| build checkpoint | QA; + security reviewer if any task in the batch reported `sensitive: yes` |
-| `/sddx:qa` | the spec panel's seats, **minus any discipline that already reviewed this code at a build checkpoint** — QA always, security when it saw every `sensitive` task. Usually UX and the domain expert; `express` at most 1 |
+| build wave (`deep` only) | QA, in the background, on the wave's diff — never blocking, read by the final review |
+| final review (`/sddx:qa`) | QA always, on the whole diff; + security reviewer if any task is marked `sensitive: yes`; + the spec panel's other seats (usually UX and the domain expert) — `express` none beyond QA and security |
 
 The spec and validation seats fill in this order, stopping at the cap:
 
@@ -61,11 +61,11 @@ points rather than pastes:
 1. what is under review — the path to `spec.md` or `tasks.md`, or the exact
    `git diff` command for a diff, limited to the paths that discipline judges
    (UX the UI files, security the server and policy files), plus the path to
-   `verification.md`
+   the `verification/` directory
 2. the path to `context.md`
 3. **one question**, scoped to that discipline and this feature. A question
    narrow enough to be answered wrong is worth ten generic ones
-4. the review file path: `reviews/<persona>-<round or checkpoint>.md`
+4. the review file path: `reviews/<persona>-<r1 | r2 | plan | wave-n | final | recheck>.md`
 
 Do not restate the budget or the output format. Each agent's own file carries
 both, and repeating them in every dispatch is paying for them twice.
@@ -80,6 +80,9 @@ For reference — this lives in the agent files:
 - returns **one line**: verdict, counts, path
 
 ## Consolidate
+
+At the final review, `/sddx:qa` sorts findings its own way — blocking into one
+fix batch, the rest into the PR — and asks the user nothing. Elsewhere:
 
 Read the review files. Never show the user raw panel output. Merge overlaps,
 drop what the decision log already settles, and sort the rest into:

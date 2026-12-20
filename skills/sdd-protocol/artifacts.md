@@ -45,6 +45,7 @@ are written in and marked `[assumption]`.
 ```markdown
 ### T3 — Cancel endpoint enforces the 2-hour window
 - **status:** todo | in-progress | done | blocked | dropped
+- **wave:** 2
 - **depends on:** T1, T2
 - **touches:** src/api/appointments.ts:40-95, src/domain/cancellation.ts
 - **satisfies:** AC-4, AC-5
@@ -53,7 +54,20 @@ are written in and marked `[assumption]`.
   Covered by a test that fails before the change.
 ```
 
-This file is the only place task status lives.
+This file is the only place task status lives. The build adds
+`- **sensitive:** yes` to a task whose diff changed authorization, policies,
+auth, secrets, payments, upload or an untrusted input surface.
+
+**Waves.** Tasks with the same `wave:` run at the same time, each in its own
+worktree: no dependency between them, no file in the `touches` of two of them,
+at most one touching a shared registry (manifest and lockfile, sequential
+migrations, schema, route or DI registry, barrel file). Dependencies point to
+earlier waves. Fewer waves is a faster build; a wrong wave costs a conflict and
+a re-run.
+
+**Fix batch.** The final review appends a `## Fix batch` section with tasks
+`F1`, `F2`… in the same format — one per area, not one per finding — whose
+acceptance names the review finding or criterion each resolves.
 
 **A task is sized to one implementer dispatch.** A fresh subagent holding only
 `context.md`, this block and the criteria it satisfies must be able to finish it
@@ -78,10 +92,11 @@ line ranges where a file is large and only part of it matters.
 
 A task may only depend on tasks above it.
 
-## verification.md — the evidence
+## verification/ — the evidence
 
-Agent-only, in English. One block per task, appended by the implementer and
-replaced when the task is re-dispatched:
+Agent-only, in English. One file per task, `verification/<ID>.md`, written by its
+implementer and replaced when the task is re-dispatched — one file each, so
+parallel implementers never write the same file:
 
 ```
 ### T3 — done
@@ -90,9 +105,19 @@ replaced when the task is re-dispatched:
 - not run: full suite, e2e
 ```
 
-Checkpoint and validation reviewers read it instead of re-running the checks;
-`/sddx:qa` uses it as the map from criterion to test, and drives the running app
-only for the `manual` lines.
+`verification/full-check.md` holds one line, overwritten by the build after each
+wave's full check: `<pass|fail> @<fingerprint> — <summary line>`.
+
+Reviewers read these instead of re-running the checks; validation uses them as
+the map from criterion to test, and drives the running app only for the
+`manual` lines.
+
+## validation.md — the verdict
+
+Written by `/sddx:qa`, in the user's language, and used as the PR body: one line
+per acceptance criterion — PASS, FAIL or UNVERIFIED with its evidence — then
+what needs the user (a fix that would change the spec), the human checks, the
+`[assumption]` decisions from the build, and the non-blocking findings.
 
 ## context.md — the briefing
 
@@ -118,6 +143,9 @@ relevant CLAUDE.md lines rather than pointing at the file.
   (e.g. `npx vitest run <path> --reporter=dot`)
 - full: the whole suite, lint and type check, output reduced to failures
 - how to confirm a test fails before a change, if the project has a convention
+- worktree setup: what a fresh `git worktree` needs before the targeted check
+  runs (e.g. `ln -s <repo>/node_modules node_modules && cp <repo>/.env .env`),
+  tried once by `/sddx:plan` — or `none — run waves serially`, with why
 
 ## What already exists
 Files this feature touches or reuses: path, the line range that matters, one
@@ -133,6 +161,6 @@ The decision-log entries that close questions, so nobody re-opens them.
 Open non-blocking questions, so nobody reports them as findings.
 
 ## Learned during build
-One line each, appended by implementers: a gotcha, a helper that exists, a
+One line each, appended by the build from implementers' `learned:` lines: a gotcha, a helper that exists, a
 command form that works. Only what the next task would otherwise rediscover.
 ```

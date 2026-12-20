@@ -76,7 +76,14 @@ Then ask explicitly. **Approval is a gate — a real answer, never inferred from
 silence or from "ok".**
 
 On approval: set `status: approved` and the date in `spec.md`, tick the `spec`
-gate, log the approval, update `updated:`. Tell them to run `/sddx:plan` — after
-a `/clear`, since `spec.md` and `context.md` carry everything planning needs.
+gate, log the approval, update `updated:`.
+
+This was the last decision the user has to make before reviewing a PR. Tell them
+that `/sddx:build` now carries the feature on its own — plans, builds in
+parallel waves, validates, fixes what the final review blocks and opens a draft
+PR — stopping only if a decision would change the spec. Recommend running it
+after a `/clear`, since `spec.md` and `context.md` carry everything; if they ask
+to start right here, invoke the `sddx:build` skill. `/sddx:plan` remains for
+anyone who wants to see the tasks first.
 
 If they want changes: apply them, log them, ask again.

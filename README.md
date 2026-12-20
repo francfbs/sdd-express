@@ -115,17 +115,20 @@ installed.
                          │          spec.md, with numbered acceptance criteria.
                          ▼          ⛔ gate: you must approve it explicitly.
 
-/sddx:plan               planning   Spec becomes ordered tasks, each mapped to a
-                                    criterion, each with a way to verify it.
-                         │          The panel reviews the plan too.
+/sddx:build              planning   From here on it runs by itself. The spec becomes
+                                    tasks grouped into waves of independent work.
+                         │
                          ▼
-/sddx:build              building   One task at a time, each in a fresh implementer:
-                                    build, run the checks, record. QA reviews in batches.
-                         │          `/sddx:build all` runs straight through and stops
-                         │          when something actually needs you.
+                         building   Each wave runs in parallel, one fresh implementer
+                                    per task in its own git worktree; each verifies
+                         │          and commits, and the wave is merged and checked.
                          ▼
-/sddx:qa               validation   Every acceptance criterion checked against real
-                                    code. Failures become new tasks and it loops back.
+                       validation   Every acceptance criterion checked against real
+                                    code, the app driven for the manual ones, and one
+                         │          final review. What blocks is fixed in one batch.
+                         ▼
+                         draft PR   ⛔ you review it. Assumptions, open findings and
+                                    anything needing a human are in the PR body.
                          │
                          ▼
 /sddx:archive                done   Changelog, doc updates, and the whole paper trail
@@ -134,6 +137,10 @@ installed.
 
 `/sddx:status` works at any point and tells you exactly where you are and what to
 run next — written for someone who has been away for two weeks.
+
+`/sddx:plan` and `/sddx:qa` still exist on their own, for when you want to see
+the tasks before building or check a feature mid-flight; `/sddx:build` calls
+both for you.
 
 **Run each phase in a fresh session.** The ledger exists so a phase does not need
 the previous phase's transcript — `/clear` between commands and the discovery
@@ -230,8 +237,9 @@ On disk, in your repo, in plain Markdown:
     spec.md                  the contract: behaviour, acceptance criteria, out of scope
     context.md               the briefing every subagent reads instead of your codebase
     tasks.md                 ordered tasks, dependencies, acceptance criteria — and their status
-    verification.md          per task, what the implementer actually ran for each criterion
-    reviews/                 every review, by persona and round or checkpoint
+    verification/            per task, what the implementer actually ran for each criterion
+    validation.md            the verdict per criterion — and the body of the PR
+    reviews/                 every review, by persona and round, wave or final review
   archive/<slug>/            finished features, kept whole
 ```
 
@@ -244,7 +252,8 @@ Two hooks keep it honest:
 
 - **SessionStart** puts the active feature's ledger header into context, so a
   fresh session knows where things stand before you type anything.
-- **Stop** blocks the turn from ending if code moved while the ledger did not.
+- **Stop** blocks the turn from ending if uncommitted code sits in the tree
+  mid-build with no task claiming it.
 
 ---
 
@@ -254,7 +263,8 @@ Each phase has a gate, and they are not decorative:
 
 - `/sddx:spec` will not draft around an unanswered blocking question
 - `/sddx:plan` refuses to run against a spec you have not approved
-- `/sddx:build` will not mark a task done on code it did not verify
+- `/sddx:build` will not mark a task done on code it did not verify, and will
+  not change the contract without you
 - `/sddx:qa` reports **UNVERIFIED** rather than rounding up to pass
 
 You can always override a gate. Claude will say what the risk is, do what you
@@ -265,58 +275,58 @@ asked, and write the override into the decision log.
 ## Running the build
 
 ```bash
-/sddx:build              # the next ready task, then stop
-/sddx:build T7           # that specific task
-/sddx:build all          # straight through, stopping when something needs you
-/sddx:build through T5   # up to T5, then stop
+/sddx:build              # approved spec → draft PR, stopping only when the contract is at stake
+/sddx:build T7           # that one task, then stop
+/sddx:build through T5   # the waves up to T5, then stop, no final review
 ```
 
-Tasks always run **one at a time**, in dependency order, even in continuous
-mode. The session you are talking to only orchestrates: each task goes to a
-**fresh `sdd-implementer` subagent**, which reads `context.md` and that one task,
-builds it, runs the project's targeted checks — never a dev server or browser —
-records what it ran per criterion in `verification.md`, and reports back in a
-few lines.
-The orchestrator confirms the files actually moved and writes the ledger.
-Continuous mode asks once whether to commit per task, then honours that for the
-whole run.
+**Approving the spec is the last thing you have to do before reviewing a PR.**
+`/sddx:build` plans if there is no plan yet, builds, validates, fixes and opens a
+draft PR on a `sddx/<slug>` branch. It does not ask whether to commit, whether
+the order is right, or whether to go on to the next task.
 
-This is what keeps a long run affordable. Built in one conversation, the tenth
-task would pay again for everything the first nine read — test output included.
-With a fresh context per task, the tenth costs about what the first did.
+**Waves, in parallel.** The plan groups tasks into waves: tasks in a wave have no
+dependency between them and touch no file in common. Each task in a wave goes to
+a **fresh `sdd-implementer` subagent in its own git worktree**, which reads
+`context.md` and that one task, builds it, runs the project's targeted checks —
+never a dev server or browser — records what it ran in `verification/<ID>.md`,
+commits, and reports back in a few lines. The orchestrator cherry-picks the
+wave, runs the full check once, and starts the next wave. A merge conflict
+means the plan misjudged disjointness: that task simply re-runs on top of the
+merged code. Projects where a worktree cannot run the tests (the plan tries
+once) run the waves serially instead.
 
-**Review is batched, not skipped.** At a checkpoint the full suite runs once and
-QA reviews the combined diff: every 3 tasks for a `standard` feature, every 2 for
-`deep`, once at the end for `express`. A task that changes server-side
-authorization, policies, auth, payments or upload brings the security reviewer
-to the next checkpoint — immediately, if the next task builds on it.
+This is what keeps a long run fast and affordable: the tenth task costs about
+what the first did, and a plan with ten tasks in three waves takes three rounds
+of implementation, not ten.
 
-**Every check has one owner.** Reviewers read `verification.md` and the diff
-instead of re-running the implementer's tests, and never start the app. The
-single pass through the running app happens at `/sddx:qa`, only for criteria the
-plan marked `(manual)`; the full-check result from the last checkpoint is reused
-there when the code has not moved since, and disciplines that already reviewed
-at a checkpoint do not sit again.
+**Review happens once, at the end, and blocks only there.** Between waves only
+the deterministic full check runs. A `deep` feature also gets a QA read of each
+wave in the background, which never stops anything. When every task is done,
+validation checks each acceptance criterion against the evidence, drives the
+running app once for the criteria marked `(manual)`, and convenes the final
+review: QA on the whole diff, security if any task touched auth, policies,
+payments or upload, and the spec panel's other seats. Everything that blocks
+goes back to the implementers **in one fix batch**, grouped by area and run in
+parallel. A single re-check follows, never a second round.
 
-Continuous mode is not "run unattended until it breaks". It stops the moment it
-reaches something a person should see:
+**Small decisions do not stop the run.** When a task hits a question whose answer
+changes no acceptance criterion, no scope boundary and nothing irreversible,
+the orchestrator picks the option most consistent with the spec and the code,
+logs it as an `[assumption]`, and carries on. Every assumption is listed in the
+PR for you to accept or overturn.
 
-- the task turned out to contradict the spec — that becomes an amendment you
-  approve, never a silent change of plan
-- a checkpoint found something Claude cannot confidently fix
-- a task is blocked, or everything remaining depends on one that is
-- the project's checks fail for a reason that is not this task
-- a real decision appeared — a trade-off, an ambiguity, two defensible designs
-- two tasks ended unverified rather than done, so uncertainty is compounding
+It stops and asks only when:
 
-It tells you which condition fired and what the single next action is. Stopping
-is the feature working, not failing.
+- a decision would change the spec — an acceptance criterion, the scope, or
+  something irreversible. That becomes an amendment you approve
+- everything remaining depends on a task that stays blocked after two repairs
+- the project's checks fail for a reason that is not this feature
+- the tree holds uncommitted changes nobody can explain
 
-**Implementation is deliberately not parallelised.** Parallel implementers
-collide on the same files and produce a combined diff nobody can review. A fresh
-implementer per task is sequential, not parallel — and the context it would
-otherwise lack is what `context.md` carries, extended by every task before it.
-The parallelism goes where isolation helps instead: the review panel.
+Blocking findings still open after the fix batch do not stop it: the PR opens as
+a draft with them listed first. **It never merges.** The PR is where you take
+over; `/sddx:archive` closes the feature once it has merged.
 
 ---
 
@@ -372,11 +382,11 @@ The phases want different models. `new`, `spec` and `plan` are judgement — run
 them on your strongest model, because a weak spec is paid for with interest at
 build. `build` only orchestrates, and its implementer's model is set in
 `agents/sdd-implementer.md`: `haiku` works for mechanical tasks with a sharp
-acceptance criterion, since checkpoints still review everything it writes.
+acceptance criterion, since the final review still reads everything it writes.
 
 **Tune the budget.** The tool-call and finding limits live in each agent's
-*Rules* section; the seat caps and checkpoint cadence live in the protocol's
-size table. Raise them for a project where a missed finding costs more than a
+*Rules* section; the seat caps and the review during build live in the
+protocol's size table. Raise them for a project where a missed finding costs more than a
 long morning.
 
 **Adjust the protocol.** It lives in `skills/sdd-protocol/`: `SKILL.md` is the

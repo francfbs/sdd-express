@@ -47,7 +47,7 @@ Tech stack, code structure, test strategy.
 ## Output
 
 ```markdown
-# Domain — <round or checkpoint>
+# Domain — <round, wave or final review>
 Verdict: PASS | FINDINGS | FAIL
 ## Blocking
 - **<title>** — what is wrong, real-world consequence, what the spec should say

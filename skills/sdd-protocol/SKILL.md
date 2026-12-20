@@ -14,7 +14,7 @@ beside it. **Read one only when the command you are running needs it:**
 | Reference | Read it when |
 |---|---|
 | `artifacts.md` | writing or restructuring `questions.md`, `spec.md`, `tasks.md` or `context.md` |
-| `panel.md` | dispatching any reviewer — spec panel, plan review, build checkpoint, validation |
+| `panel.md` | dispatching any reviewer — spec panel, plan review, wave review, final review |
 
 Loading all three for a command that uses one is the cost this split exists to
 avoid.
@@ -51,8 +51,11 @@ announce either rule.
       spec.md          the contract: what gets built and how you know it works
       context.md       the briefing every subagent reads instead of the codebase
       tasks.md         ordered tasks — the only place task status lives
-      verification.md  per task, what the implementer ran for each criterion
-      reviews/         one file per reviewer, per round or checkpoint
+      verification/    per task, what the implementer ran for each criterion
+                       (<ID>.md), and the last full-check result (full-check.md)
+      validation.md    the final verdict per criterion and the open items —
+                       the body of the PR
+      reviews/         one file per reviewer, per round, wave or final review
   archive/<slug>/      completed features, moved here by /sddx:archive
 ```
 
@@ -87,11 +90,14 @@ and the copy was always the one that drifted.
 Every feature is classified once, at `/sddx:new`, before the interview, and
 recorded as `size:`. Classify by what could go wrong, not by counting files:
 
-| Size | The feature is… | Interview | Spec panel | Tasks | Build checkpoint |
+| Size | The feature is… | Interview | Spec panel | Tasks | Review during build |
 |---|---|---|---|---|---|
-| `express` | a known shape with known answers — a documented integration, CRUD over an existing model, an obvious implementation | 1 round | 2 seats, 1 round | 2–4 | once, at the end |
-| `standard` | ordinary product work in a domain the project already models | 2–3 rounds | 3 seats, round 2 on trigger | up to ~8 | every 3 tasks |
-| `deep` | genuinely uncertain — a new business rule, a redesign, regulated or irreversible, or a problem the user cannot yet state in a paragraph | until it stops changing the design | up to 6 seats, 2 rounds | as needed | every 2 tasks |
+| `express` | a known shape with known answers — a documented integration, CRUD over an existing model, an obvious implementation | 1 round | 2 seats, 1 round | 1–3 | none — final review only |
+| `standard` | ordinary product work in a domain the project already models | 2–3 rounds | 3 seats, round 2 on trigger | up to ~8 | none — final review only |
+| `deep` | genuinely uncertain — a new business rule, a redesign, regulated or irreversible, or a problem the user cannot yet state in a paragraph | until it stops changing the design | up to 6 seats, 2 rounds | as needed | QA per wave, in the background, never blocking |
+
+Every size gets the full check after each wave and **one** blocking review at the
+end, whose findings are fixed together in a single batch.
 
 **What moves a feature up:** money, personal or regulated data, an irreversible
 migration, a boundary between teams, a user who is unsure what they want.
@@ -110,45 +116,58 @@ update `size:` and log why. Never downgrade.
 |---|---|---|
 | `discovery` | `/sddx:new` | Every blocking question in `questions.md` is resolved |
 | `spec` | `/sddx:spec` | The user has explicitly approved `spec.md` |
-| `planning` | `/sddx:plan` | Every task has a verifiable acceptance criterion and a resolved dependency order |
+| `planning` | `/sddx:plan`, or `/sddx:build` | Every task has a verifiable acceptance criterion, a resolved dependency order and a wave |
 | `building` | `/sddx:build` | Every task is `done` or explicitly `dropped` |
-| `validation` | `/sddx:qa` | Every acceptance criterion in the spec is verified against real code |
+| `validation` | `/sddx:qa`, or `/sddx:build` | Every acceptance criterion is verified against real code, and the final review's blocking findings are fixed |
 
-**Never skip a gate, and never advance a phase on your own initiative** — the
-user runs the command that advances it. Invoked in the wrong phase: say so,
-name the right command, stop. The one exception: `/sddx:qa` may run any time
-after `planning` as a check. It reports; it does not advance.
+**Never skip a gate.** The human gate is the spec: the user approves it, and
+nothing is built before that. **`/sddx:build` is the authorization to finish**:
+it plans if needed, builds, validates, fixes and opens a draft PR, advancing each
+phase as its gate passes, and stops only for a decision that changes the
+contract. Every other command advances only its own phase, and only when the
+user runs it. Invoked in the wrong phase: say so, name the right command, stop.
+`/sddx:qa` may run any time after `planning` as a check; mid-build it reports
+and does not advance.
 
 ## Rules
 
 1. **Read `progress.md` first; write it last.** Every command.
-2. **One task at a time in `building`**, continuous runs included. Each task goes
-   to a fresh implementer subagent, one after another, never two at once —
-   parallel implementers collide on files and produce a diff nobody can review.
-3. **Never mark a task `done` on code that was not run.** Unverified stays
-   `in-progress`, and says what is unverified.
-4. **A gate is not a formality.** If the user asks to skip one, state the risk,
+2. **One implementer per task, in waves.** Each task goes to a fresh implementer
+   subagent. Tasks in the same wave touch disjoint files and run at the same time,
+   each in its own git worktree; each commits, and the orchestrator merges the
+   wave before the next one starts. Two implementers never share a tree.
+3. **Never mark a task `done` on code that was not run.** Unverified work is
+   repaired — re-dispatched with the failure, at most twice — and otherwise
+   `blocked`, saying what is unverified.
+4. **Decide what does not change the contract.** During the build, a question
+   whose answer changes no acceptance criterion, no scope boundary and nothing
+   irreversible is decided by the orchestrator, logged as `[assumption]`, and
+   surfaced in the PR. Only the rest stops the run.
+5. **A gate is not a formality.** If the user asks to skip one, state the risk,
    do what they say, and log it.
-5. **Scope changes go through the spec.** A requirement found during `building`
+6. **Scope changes go through the spec.** A requirement found during `building`
    is added to `spec.md` and `tasks.md` with a decision-log entry — never quietly
    implemented.
-6. **The spec is the contract, not the code.** If the code must diverge, update
+7. **The spec is the contract, not the code.** If the code must diverge, update
    the spec in the same change.
-7. **Each phase is worth a fresh session.** The artifacts exist so no phase needs
+8. **Each phase is worth a fresh session.** The artifacts exist so no phase needs
    the previous one's transcript. When a command hands off to the next, mention
-   once, as an aside, that `/clear` first costs nothing.
-8. **Read slices, not files.** The task's block, not all of `tasks.md`; the
+   once, as an aside, that `/clear` first costs nothing. `/sddx:build` runs its
+   phases inside one session on purpose: planning and validation load little,
+   and each implementer and reviewer is already a fresh context.
+9. **Read slices, not files.** The task's block, not all of `tasks.md`; the
    criteria a task satisfies, not the whole spec; a line range, not a module.
    Command output the same way: failures and the summary line, never a passing
    suite in full.
-9. **Each check has one owner; evidence travels by file.** The implementer runs
-   the targeted checks and records them in `verification.md`. The build
-   checkpoint runs the full check. `/sddx:qa` makes the one pass through the
-   running app, only for what is marked `manual`. Reviewers read that evidence
+10. **Each check has one owner; evidence travels by file.** The implementer runs
+   the targeted checks and records them in `verification/<ID>.md`. The build runs
+   the full check after each wave and records it in `verification/full-check.md`.
+   Validation makes the one pass through the running app, only for what is
+   marked `manual`. Reviewers read that evidence
    and the diff; they re-run a check only to confirm a specific finding, and
    never start the app. A full-check result is reused while the code
    fingerprint is unchanged:
    `{ git log -1 --format=%H -- . ':(exclude).sdd'; git diff HEAD -- . ':(exclude).sdd'; git ls-files -oz --exclude-standard -- . ':(exclude).sdd' | xargs -0 cat; } | git hash-object --stdin | cut -c1-12`
-10. **Spend where uncertainty is.** Every round, seat, question and task is a cost
+11. **Spend where uncertainty is.** Every round, seat, question and task is a cost
    the user pays. If you cannot say what a review would change, do not run it —
    an abandoned workflow finds no holes at all.
